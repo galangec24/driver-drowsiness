@@ -189,3 +189,39 @@ def test_alert_photo_is_the_moment_the_eyes_were_most_closed() -> None:
     m.make_payload(1.0)  # interval sent; the photo must still be available for its alert
     m.keep_evidence(FrameResult(ear=0.31, eyes_reliable=True), np.full((4, 4, 3), 31, np.uint8))
     assert int(m.evidence_frame()[0, 0, 0]) == 5  # the closed-eyes frame, not the latest
+
+
+class FakeEyeModel:
+    """Closed-probability per crop: the right eye shut, the left open (a wink / dust / sun)."""
+
+    threshold = 0.5
+
+    def __init__(self, probs: list[float]) -> None:
+        self.probs = probs
+
+    def predict_crops(self, crops: list[np.ndarray]) -> np.ndarray:
+        return np.array(self.probs[: len(crops)], dtype=float)
+
+
+def test_one_eye_shut_is_not_closed_eyes_for_the_eye_model() -> None:
+    """Field test 2026-12-12 (EYE_STATE=on): one eye shut showed DROWSY. The model's mean of both
+    eyes (0.95 + 0.10) / 2 = 0.53 crossed 0.5; the more open eye must decide, like open_eye_ear."""
+    m, _ = make_monitor()
+    m.eye_crops = lambda bgr, landmarks: [np.zeros((20, 20), np.uint8)] * 2  # type: ignore[method-assign]
+    m.eye_model = FakeEyeModel([0.95, 0.10])  # type: ignore[assignment]
+    assert m.eye_closed_prob(np.zeros((480, 640, 3), np.uint8), []) == pytest.approx(0.10)
+    m.eye_model = FakeEyeModel([0.95, 0.90])  # type: ignore[assignment]  # both shut: still closed
+    assert m.eye_closed_prob(np.zeros((480, 640, 3), np.uint8), []) == pytest.approx(0.90)
+
+
+def test_one_eye_shut_never_counts_as_a_closure_with_the_eye_model_on() -> None:
+    m, lm = make_monitor()
+    m.eye_crops = lambda bgr, landmarks: [np.zeros((20, 20), np.uint8)] * 2  # type: ignore[method-assign]
+    m.eye_model = FakeEyeModel([0.97, 0.08])  # type: ignore[assignment]
+    m.eye_controls_perclos = True
+    t = 0.0
+    for frame in mock_camera(300):  # 10 s
+        m.process_frame(frame, t)
+        t += 1 / 30
+    assert m.perclos.closed_for(t) == 0.0
+    assert m.perclos.value == pytest.approx(0.0)

@@ -211,11 +211,15 @@ class Monitor:
         return [c for c in crops if c is not None]
 
     def eye_closed_prob(self, bgr: np.ndarray, landmarks: Points) -> float | None:
-        """Mean closed-probability of both eyes (None if the eyes could not be cropped)."""
+        """Closed-probability of the *more open* eye (None if the eyes could not be cropped).
+
+        Drowsiness closes both eyes, so one open eye means awake, the same rule as open_eye_ear.
+        The mean of both used to read a wink / one eye shut against dust or sun as "closed"
+        (one shut eye ≈ 1.0 + one open ≈ 0.1 → 0.55 ≥ 0.5): field test 2026-12-12, EYE_STATE=on."""
         crops = self.eye_crops(bgr, landmarks)
         if not crops or self.eye_model is None:
             return None
-        return float(self.eye_model.predict_crops(crops).mean())
+        return float(self.eye_model.predict_crops(crops).min())
 
     def due(self, t: float) -> bool:
         if self._next_post == 0.0:
