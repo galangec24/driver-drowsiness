@@ -152,7 +152,9 @@ export function DatasetsTab() {
                 <Badge>
                   {ds.source === 'kaggle'
                     ? `Kaggle${ds.sizeMb ? ` · ${ds.sizeMb >= 1000 ? `${(ds.sizeMb / 1000).toFixed(1)} GB` : `${ds.sizeMb} MB`}` : ''}`
-                    : 'Request access'}
+                    : ds.source === 'local'
+                      ? 'Your recordings'
+                      : 'Request access'}
                 </Badge>
               </div>
               <p className="text-sm text-ink-muted">{ds.description}</p>
@@ -201,6 +203,18 @@ export function DatasetsTab() {
                     )}
                   </>
                 )}
+                {ds.task === 'eye_state' &&
+                  ds.source === 'local' &&
+                  (ds.local.ready ? (
+                    <Badge tone="ok">
+                      Ready · {ds.local.open} open / {ds.local.closed} closed eyes
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-ink-muted">
+                      Not recorded yet: run <code>ml/scripts/record_guided.py</code>, then{' '}
+                      <code>ml/scripts/train_guided.py</code>.
+                    </span>
+                  ))}
                 {ds.task === 'eye_state' &&
                   ds.source === 'kaggle' &&
                   (ds.local.ready ? (

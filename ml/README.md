@@ -172,7 +172,23 @@ python scripts/train_eye_state.py                       # → driver_monitor/mod
    python main.py --offline --no-window --video rldd/07/10.mov --label drowsy --record ../ml/data/raw/rldd07_10.jsonl
    ```
 
-4. **Import and retrain** (real drivers are split train/val/test like synthetic ones, so the report
+4. **Guided look-alike session (~3.5 min, one command each).** The camera's biggest false alarms
+   are one eye shut (wink, dust, sun), irritated eyes (fast blinking, rubbing) and squinting. A
+   guided recording walks the driver through each of them, plus real closures as positives:
+
+   ```bash
+   ../driver_monitor/venv/Scripts/python scripts/record_guided.py --name galang   # follow the screen
+   python scripts/train_guided.py                                                  # crops, recordings, candidates
+   ```
+
+   Eye crops are labelled per eye against the driver's own open level (squints and the open eye
+   next to a shut one become *Open*), the clips are replayed through the monitor for the verifier,
+   and candidate models land in `data/candidates/guided-<time>/` (the live models are untouched).
+   The eye set shows up in the admin console as **Guided recordings** and the recordings as
+   `guided`, so a retrain there can be promoted as usual. Record a few sessions (different light,
+   glasses on/off) before promoting.
+
+5. **Import and retrain** (real drivers are split train/val/test like synthetic ones, so the report
    then measures real performance):
 
    ```bash

@@ -58,6 +58,16 @@ const CATALOG = [
       'exactly like the in-car monitor does.',
   },
   {
+    id: 'guided',
+    title: 'Guided recordings (your own webcam)',
+    source: 'local',
+    task: 'eye_state',
+    description:
+      'Eye crops from the ~3.5-minute guided session: one eye shut, irritated (fast) blinking, rubbing and ' +
+      'squinting, labelled open, plus real closures. Teaches the eye model that these are not closed eyes. ' +
+      'Record with ml/scripts/record_guided.py, then run ml/scripts/train_guided.py.',
+  },
+  {
     id: 'yawn-faces',
     title: 'Yawn & Eye Dataset: yawn faces',
     source: 'kaggle',

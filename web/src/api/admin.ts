@@ -101,7 +101,8 @@ export async function createParent(body: {
 export interface CatalogDataset {
   id: string;
   title: string;
-  source: 'kaggle' | 'manual';
+  /** local: made on this computer (guided webcam recordings), nothing to download. */
+  source: 'kaggle' | 'manual' | 'local';
   slug?: string;
   url?: string;
   sizeMb?: number;
