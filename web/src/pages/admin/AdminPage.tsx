@@ -14,6 +14,7 @@ import { ModelsTab } from './ModelsTab';
 import { FeedbackTab } from './FeedbackTab';
 import { SurveysTab } from './SurveysTab';
 import { RatingsTab } from './RatingsTab';
+import { RecordingsTab } from './RecordingsTab';
 
 // Two groups: people (accounts and what they tell us) | models (data → training → release).
 const TABS = [
@@ -23,6 +24,7 @@ const TABS = [
   { id: 'surveys', label: 'Surveys', icon: 'poll', group: 'people' },
   { id: 'ratings', label: 'Ratings', icon: 'heart', group: 'people' },
   { id: 'datasets', label: 'Datasets', icon: 'download', group: 'models' },
+  { id: 'recordings', label: 'Recordings', icon: 'camera', group: 'models' },
   { id: 'training', label: 'Training', icon: 'lab', group: 'models' },
   { id: 'models', label: 'Models', icon: 'shield', group: 'models' },
 ] as const;
@@ -146,6 +148,7 @@ export function AdminPage() {
       {tab === 'surveys' && <SurveysTab />}
       {tab === 'ratings' && <RatingsTab />}
       {tab === 'datasets' && <DatasetsTab />}
+      {tab === 'recordings' && <RecordingsTab />}
       {tab === 'training' && <TrainingTab />}
       {tab === 'models' && <ModelsTab />}
     </div>

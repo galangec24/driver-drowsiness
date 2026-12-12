@@ -226,3 +226,52 @@ export const MODEL_LABEL: Record<ModelKind, string> = {
   eye_state: 'Eye open/closed model',
   yawn_threshold: 'Yawn threshold',
 };
+
+// ------------------------------------------------------------------ guided recordings (demo)
+export interface DemoStep {
+  key: string;
+  title: string;
+  hint?: string;
+  /** What this step teaches the models, in plain words (caption). */
+  teaches: string;
+  /** Which recording it came from: alert = a look-alike (not drowsy), drowsy = a real closure. */
+  video?: 'alert' | 'drowsy';
+  /** Seconds in the session video. */
+  start: number;
+  end: number;
+  open: number;
+  closed: number;
+  sheetFileId: string | null;
+}
+
+export interface DemoSession {
+  id: string;
+  session: string;
+  driver: string;
+  recorded: string | null;
+  complete: boolean;
+  duration: number;
+  videoFileId: string;
+  videoBytes: number;
+  publishedAt: string;
+  steps: DemoStep[];
+}
+
+export async function listDemoSessions(): Promise<DemoSession[]> {
+  return (await api.get<{ sessions: DemoSession[] }>('/admin/demo')).data.sessions;
+}
+
+/** A demo file (video or crop sheet) as a Blob: the request needs the admin's token. */
+export async function getDemoFile(id: string, onProgress?: (share: number) => void): Promise<Blob> {
+  const res = await api.get<Blob>(`/admin/demo/files/${id}`, {
+    responseType: 'blob',
+    onDownloadProgress: (e) => {
+      if (onProgress && e.total) onProgress(e.loaded / e.total);
+    },
+  });
+  return res.data;
+}
+
+export async function deleteDemoSession(id: string): Promise<void> {
+  await api.delete(`/admin/demo/${id}`);
+}

@@ -15,7 +15,8 @@
     "seed": "node scripts/seed.js",
     "models:download": "node scripts/downloadModels.js",
     "export:feedback": "node scripts/exportFeedback.js",
-    "make-admin": "node scripts/makeAdmin.js"
+    "make-admin": "node scripts/makeAdmin.js",
+    "demo:publish": "node scripts/publishDemo.js"
   },
   "engines": {
     "node": ">=20"

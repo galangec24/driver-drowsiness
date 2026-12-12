@@ -47,6 +47,7 @@ dist/
 web/public/app.apk
 ml/data/candidates/
 ml/data/videos/
+ml/data/demo/
 driver_monitor/models/eye_state.promoted.json
 driver_monitor/models/eye_state.version
 

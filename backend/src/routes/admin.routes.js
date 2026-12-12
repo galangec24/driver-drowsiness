@@ -6,6 +6,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { requireAuth } = require('../middleware/auth.middleware');
 const { requireAdmin } = require('../middleware/admin.middleware');
 const adminParents = require('../controllers/adminParents.controller');
+const demo = require('../controllers/adminDemo.controller');
 
 const router = Router();
 router.use(requireAuth, asyncHandler(requireAdmin));
@@ -42,6 +43,9 @@ router.get('/jobs', asyncHandler(ctrl.listJobs));
 router.post('/jobs', asyncHandler(ctrl.createJob));
 router.get('/jobs/:id', asyncHandler(ctrl.getJob));
 router.post('/jobs/:id/cancel', asyncHandler(ctrl.cancelJob));
+router.get('/demo', asyncHandler(demo.list));
+router.get('/demo/files/:id', asyncHandler(demo.file));
+router.delete('/demo/:id', asyncHandler(demo.remove));
 router.get('/models', asyncHandler(ctrl.listModels));
 router.get('/models/:id', asyncHandler(ctrl.getModel));
 router.post('/models/:id/promote', asyncHandler(ctrl.promoteModel));
