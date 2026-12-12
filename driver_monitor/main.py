@@ -640,6 +640,7 @@ def run(
                     away_long_s=monitor.distraction.away_long_s,
                     fatigue=monitor.fatigue.score,
                     fatigue_reason=monitor.fatigue.reason,
+                    recovered=result.face is not None and monitor.perclos.recovered(t),
                 )
             if result.nodded:
                 log.info(f"head nod detected ({monitor.nod.count(t)} in 5 min)")
@@ -868,6 +869,9 @@ def hud_state(
         level, reason = alerter.level, alerter.reason_now or alerter.last_reason
     backend = (monitor.last_response or {}).get("classification")
     backend_level = {"drowsy": 2, "warning": 1}.get(backend or "", 0)
+    # Eyes clearly open again: the server's verdict rests on the 30 s PERCLOS and lags ~30 s.
+    if result.face is not None and monitor.perclos.recovered(t):
+        backend_level = 0
     if backend_level > level:
         level, reason = backend_level, f"server: {backend}"
     if not reason and level == 0 and result.face is None:

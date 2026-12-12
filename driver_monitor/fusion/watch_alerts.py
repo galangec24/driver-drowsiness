@@ -79,8 +79,12 @@ class WatchAlerter:
         away_long_s: float = 5.0,
         fatigue: float = 0.0,
         fatigue_reason: str = "",
+        recovered: bool = False,
     ) -> int:
-        """Call per analysed frame. Returns the level in force (also sent to the watch when it changes)."""
+        """Call per analysed frame. Returns the level in force (also sent to the watch when it changes).
+
+        `recovered`: the eyes have been clearly open for the last few seconds. The server's verdict
+        is then not followed: it rests on the 30 s PERCLOS, which stays high long after a closure."""
         level, reason = NONE, ""
         if closed_for_s >= self.drowsy_duration_s:
             level, reason = HIGH, f"eyes closed {closed_for_s:.1f}s"
@@ -98,6 +102,9 @@ class WatchAlerter:
         fuzzy_level = self._fuzzy_level
         if fuzzy_level > level:
             level, reason = fuzzy_level, f"fatigue: {fatigue_reason or 'several signs'}"
+        if recovered:
+            # Eyes clearly open again: an eyes-closed verdict from the 30 s PERCLOS is out of date.
+            self._backend_level = NONE
         backend_fresh = self._backend_at is not None and now - self._backend_at <= self.offline_after_s
         if backend_fresh and self._backend_level > level:
             level, reason = self._backend_level, "backend"

@@ -239,3 +239,65 @@ def test_head_nod_vibrates_immediately() -> None:
     a = WatchAlerter(send=w)
     assert a.on_frame(0, 0.05, 0, nodded=True) == HIGH
     assert w.levels == [HIGH] and a.last_reason == "head nod"
+
+
+# Field test 2026-12-12: after a test closure the warning stayed ~30 s although the eyes were open
+# again: the server scores the 30 s PERCLOS, and the screen / in-car alarm followed its verdict.
+
+
+def _calibrated_tracker() -> tuple[PerclosTracker, float]:
+    p, t = PerclosTracker(), 0.0
+    for _ in range(100):  # 10 s of open eyes, EAR ~0.30
+        p.update(0.30, t)
+        t += 0.1
+    return p, t
+
+
+def _feed(p: PerclosTracker, ear: float, seconds: float, t: float) -> float:
+    for _ in range(round(seconds / 0.1)):
+        p.update(ear, t)
+        t += 0.1
+    return t
+
+
+def test_recovered_a_few_seconds_after_a_long_closure_although_perclos_stays_high() -> None:
+    p, t = _calibrated_tracker()
+    t = _feed(p, 0.03, 7.5, t)  # eyes closed 7.5 s (a microsleep)
+    assert not p.recovered(t)
+    t = _feed(p, 0.30, 3.0, t)
+    assert not p.recovered(t)  # 3 s: the closure is still in the last 6 s
+    t = _feed(p, 0.30, 3.5, t)
+    assert p.recovered(t)  # 6.5 s of open eyes
+    assert p.value > 0.15  # ...while the 30 s PERCLOS the server sees is still high
+
+
+def test_ordinary_blinking_still_counts_as_recovered() -> None:
+    p, t = _calibrated_tracker()
+    t = _feed(p, 0.03, 5.0, t)
+    for _ in range(3):  # one 0.2 s blink every 3 s
+        t = _feed(p, 0.30, 2.8, t)
+        t = _feed(p, 0.03, 0.2, t)
+    t = _feed(p, 0.30, 0.5, t)
+    assert p.recovered(t)
+
+
+def test_eyes_that_keep_closing_are_not_recovered() -> None:
+    p, t = _calibrated_tracker()
+    for _ in range(4):  # 1.5 s closed, 1.5 s open: heavy eyes
+        t = _feed(p, 0.03, 1.5, t)
+        t = _feed(p, 0.30, 1.5, t)
+    assert not p.recovered(t)
+    assert not p.recovered(_feed(p, 0.03, 0.5, t))  # closed right now
+
+
+def test_an_old_server_verdict_is_not_followed_once_the_eyes_are_open_again() -> None:
+    w = Watch()
+    a = WatchAlerter(send=w)
+    a.on_backend({"classification": "drowsy"}, now=0)
+    assert a.on_frame(0, 0.0, 0.5) == HIGH  # eyes not (yet) clearly open: the server is followed
+    a.on_backend({"classification": "drowsy"}, now=1)  # still drowsy: its PERCLOS lags
+    for now in (1.5, 2.5, 3.5, 4.5):
+        a.on_frame(0, 0.0, now, recovered=True)
+    assert a.level == NONE  # back to normal after calm_s, not after the server's 30 s window
+    # A new closure is caught locally at once, recovered or not.
+    assert a.on_frame(2.5, 0.0, 5.0) == HIGH

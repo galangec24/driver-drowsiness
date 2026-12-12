@@ -167,6 +167,16 @@ class PerclosTracker:
             return 0.0
         return sum(pts) / len(pts)
 
+    def recovered(self, t: float, span_s: float = 6.0, max_closed: float = 0.1) -> bool:
+        """Eyes clearly open again: open now, and at most `max_closed` of the last `span_s` closed
+        (ordinary blinks are ~5 %). Used to stop honouring an *old* eyes-closed verdict: the
+        server scores the 30 s PERCLOS, which stays high for up to 30 s after the eyes reopen
+        (field test 2026-12-12: "the warning is too long")."""
+        pts = [c for ts, c in self._closed if t - ts <= span_s]
+        if len(pts) < 5 or self.closed_for(t) > 0:
+            return False
+        return sum(pts) / len(pts) <= max_closed
+
     def effective(self, t: float, span_s: float = 6.0) -> float:
         """PERCLOS for alarms: the 30 s value, but only while the eyes are *still* closing often.
 
