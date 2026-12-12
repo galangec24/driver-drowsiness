@@ -95,6 +95,16 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+  /* A light sweep across a running job's progress bar. */
+  .terminal-shimmer {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+    animation: terminal-shimmer 1.4s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .terminal-shimmer {
+      animation: none;
+    }
+  }
   .label {
     @apply text-xs font-semibold uppercase tracking-wider text-ink-muted;
   }
@@ -519,4 +529,13 @@ button.gd-driver-marker {
 }
 :root[data-theme='light'] .text-accent-glow {
   color: #4f46e5;
+}
+
+@keyframes terminal-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
 }

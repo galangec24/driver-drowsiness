@@ -34,6 +34,9 @@ function JobLog({ job }: { job: TrainingJob }) {
       text={q.data?.log ?? ''}
       title={JOB_LABEL[job.type]}
       state={q.data?.status ?? job.status}
+      createdAt={q.data?.createdAt ?? job.createdAt}
+      startedAt={q.data?.startedAt ?? job.startedAt}
+      finishedAt={q.data?.finishedAt ?? job.finishedAt}
       fileName={`${job.type}-${job.id.slice(-6)}`}
       emptyText={job.status === 'queued' ? 'Queued: waiting for the training worker…' : 'Waiting for output…'}
     />

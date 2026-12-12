@@ -362,6 +362,22 @@ function emit(event, payload) {
   alertDispatcher.emitToAdmins(event, payload);
 }
 
+/**
+ * Math-library threads for training steps. OpenBLAS/OpenMP start one thread per core, each with its
+ * own large buffer: on a laptop with little free memory that failed the verifier with "OpenBLAS
+ * error: Memory allocation still failed" (2026-12-12). Two threads cost little speed on these
+ * datasets. TRAINING_THREADS overrides; a variable already set in the environment wins.
+ */
+const TRAINING_THREADS = String(process.env.TRAINING_THREADS || 2);
+const THREAD_LIMITS = Object.fromEntries(
+  ['OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS']
+    .filter((k) => !process.env[k])
+    .map((k) => [k, TRAINING_THREADS]),
+);
+
+/** " @ <ISO time>" on step / result lines, so the web log can show when each step started and stopped. */
+const stamp = () => ` @ ${new Date().toISOString()}`;
+
 async function runStep(step, ctx, log, info) {
   if (step.run) return step.run(ctx, log);
   const python = step.python === 'monitor' ? info.monitorPython : info.mlPython;
@@ -373,7 +389,7 @@ async function runStep(step, ctx, log, info) {
   return new Promise((resolve, reject) => {
     const child = spawn(step.command || python, args, {
       cwd: step.cwd || env.ml.mlDir,
-      env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
+      env: { ...process.env, ...THREAD_LIMITS, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
       windowsHide: true,
     });
     running.child = child;
@@ -422,7 +438,7 @@ async function execute(job) {
   try {
     const steps = stepBuilder(job);
     for (const [i, step] of steps.entries()) {
-      log(`\n▶ Step ${i + 1}/${steps.length}: ${step.label}\n`);
+      log(`\n▶ Step ${i + 1}/${steps.length}: ${step.label}${stamp()}\n`);
       await runStep(step, ctx, log, info);
     }
     const release = releaseCollector(job);
@@ -430,14 +446,14 @@ async function execute(job) {
       const doc = await ModelRelease.create({ ...release, jobId: job._id });
       job.releaseId = doc._id;
       log(
-        `\n✔ Candidate ${release.kind} model saved. Review it under Models and promote it to go live.\n`,
+        `\n✔ Candidate ${release.kind} model saved. Review it under Models and promote it to go live.${stamp()}\n`,
       );
     }
     job.status = 'succeeded';
   } catch (err) {
     job.status = running.cancelled ? 'cancelled' : 'failed';
     job.error = running.cancelled ? 'Cancelled by admin' : err.message;
-    log(`\n✖ ${job.error}\n`);
+    log(`\n✖ ${job.error}${stamp()}\n`);
   } finally {
     clearInterval(cancelPoll);
     job.log = buffer;
