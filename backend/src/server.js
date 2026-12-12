@@ -12,6 +12,7 @@ const modelRegistry = require('./services/modelRegistry');
 const trainingRunner = require('./services/trainingRunner');
 const sensorRollup = require('./services/sensorRollup');
 const snapshotCleanup = require('./services/snapshotCleanup');
+const alertRetention = require('./services/alertRetention');
 const { ensureViews } = require('./config/dbViews');
 const keepAlive = require('./services/keepAlive');
 
@@ -60,6 +61,8 @@ async function start() {
   const rollupTask = sensorRollup.schedule();
   // Alert photos whose alert is gone (e.g. deleted in the database): at start and daily.
   const photoCleanupTask = snapshotCleanup.schedule();
+  // Alerts older than yesterday (ALERT_KEEP_DAYS) are deleted: at start and hourly.
+  const alertRetentionTask = alertRetention.schedule();
   if (env.fpVerifier) {
     loadFpVerifier();
     // An admin-promoted verifier (stored in MongoDB) replaces the bundled file when it has loaded.
@@ -86,6 +89,7 @@ async function start() {
     tuningTask.stop();
     rollupTask.stop();
     photoCleanupTask.stop();
+    alertRetentionTask.stop();
     keepAliveTask.stop();
     server.close();
     await disconnectDb();

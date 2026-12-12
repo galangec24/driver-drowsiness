@@ -29,6 +29,12 @@ const env = {
   alertCooldownMs: Number(process.env.ALERT_COOLDOWN_MS) || 15000,
   // The family's day for "acknowledge by the end of the day" (src/utils/alertDay.js).
   alertTimezone: process.env.ALERT_TIMEZONE || 'Asia/Manila',
+  // Alerts are kept for this many local days (2 = today and yesterday: Monday's alerts are deleted
+  // when Wednesday starts). 0 keeps them forever. src/services/alertRetention.js
+  alertKeepDays:
+    process.env.ALERT_KEEP_DAYS === undefined
+      ? 2
+      : Math.max(0, Number(process.env.ALERT_KEEP_DAYS) || 0),
   // A new detection of the same kind within this many minutes updates the open alert
   // ("detected again") instead of creating another one.
   // Default: the whole day (one alert per driver and kind per day; see ingestService).

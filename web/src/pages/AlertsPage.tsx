@@ -89,6 +89,9 @@ export function AlertsPage() {
           here clears it on every device. Alerts can only be acknowledged on the day they happen; after that they are
           kept as unacknowledged and can be removed.
         </p>
+        <p className="mt-1 text-xs text-ink-muted" data-testid="alert-retention">
+          Alerts are kept for today and yesterday, then deleted automatically with their photos.
+        </p>
         {expiredCount > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <span className="text-sm text-ink-muted">{expiredCount} unacknowledged from previous days</span>
