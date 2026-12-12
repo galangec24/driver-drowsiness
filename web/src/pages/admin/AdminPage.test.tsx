@@ -218,6 +218,34 @@ describe('Parents tab', () => {
     expect(within(table).queryByText('Sam Reyes')).not.toBeInTheDocument();
     expect(within(table).getByText('Pat Cruz')).toBeInTheDocument();
   });
+
+  test('quick filters, sorting and a friendly empty state', async () => {
+    signInAs('admin');
+    spy('getParents').mockResolvedValue(PARENTS);
+    renderWithProviders(<AdminPage />, { route: '/admin?tab=parents' });
+    const table = await screen.findByRole('table');
+    const names = () => within(table).getAllByRole('row').slice(1).map((r) => r.textContent ?? '');
+
+    // Needs attention = unverified e-mail (Sam), not Pat.
+    await userEvent.click(screen.getByRole('button', { name: 'Needs attention' }));
+    expect(within(table).getByText('Sam Reyes')).toBeInTheDocument();
+    expect(within(table).queryByText('Pat Cruz')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Online now' }));
+    expect(within(table).getByText('Pat Cruz')).toBeInTheDocument();
+    expect(within(table).queryByText('Sam Reyes')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    await userEvent.selectOptions(screen.getByLabelText('Sort parents'), 'alerts');
+    expect(names()[0]).toContain('Pat Cruz'); // 3 alerts this week first
+    await userEvent.selectOptions(screen.getByLabelText('Sort parents'), 'newest');
+    expect(names()[0]).toContain('Sam Reyes'); // joined later
+
+    await userEvent.type(screen.getByLabelText('Search parents'), 'nobody');
+    expect(screen.getByText('No matching families')).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!);
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
 });
 
 describe('Datasets tab', () => {
