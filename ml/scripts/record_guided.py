@@ -52,6 +52,7 @@ class Step:
     #   one_eye  the more closed eye = Closed, the other = Open
     #   cued     by the CLOSE / OPEN cue (beeps: low = close, high = open)
     #   mixed    each eye by its own openness: clearly open = Open, clearly shut = Closed
+    #   none     no eye crops (a hand covers the eye)
     eyes: str
 
 
@@ -81,9 +82,7 @@ STEPS: tuple[Step, ...] = (
         "Quick, repeated blinks, like dust in your eyes.",
         "mixed",
     ),
-    Step(
-        "rubbing", "alert", 15, "Rub one eye, then the other", "Short rubs, look ahead in between.", "mixed"
-    ),
+    Step("rubbing", "alert", 15, "Rub one eye, then the other", "Short rubs, look ahead in between.", "none"),
     Step(
         "squint",
         "alert",
