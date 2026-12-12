@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cancelJob,
@@ -15,32 +15,28 @@ import { GlassCard } from '../../components/ui/GlassCard';
 import { DepthButton } from '../../components/ui/DepthButton';
 import { Icon } from '../../components/ui/Icon';
 import { OrbitLoader } from '../../components/ui/OrbitLoader';
+import { TerminalLog } from '../../components/ui/TerminalLog';
 import { useToast } from '../../components/ui/Toast';
 import { formatTime } from '../../lib/format';
 import { JobStatusPill, Section, duration } from './shared';
 
-function JobLog({ id }: { id: string }) {
+function JobLog({ job }: { job: TrainingJob }) {
   // Poll while the job is active: a worker on another machine saves its log to the database every
   // few seconds (live socket lines only come from a worker running inside this server).
   const q = useQuery({
-    queryKey: ['admin', 'job', id],
-    queryFn: () => getJob(id),
+    queryKey: ['admin', 'job', job.id],
+    queryFn: () => getJob(job.id),
     refetchInterval: (query) => (['queued', 'running'].includes(query.state.data?.status ?? '') ? 3000 : false),
   });
-  const ref = useRef<HTMLPreElement>(null);
-  const log = q.data?.log ?? '';
-  useEffect(() => {
-    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
-  }, [log]);
   if (q.isLoading) return <p className="p-3 text-sm text-ink-muted">Loading log…</p>;
   return (
-    <pre
-      ref={ref}
-      data-testid="job-log"
-      className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-black/50 p-3 font-mono text-xs leading-relaxed text-white/90"
-    >
-      {log || 'Waiting for output…'}
-    </pre>
+    <TerminalLog
+      text={q.data?.log ?? ''}
+      title={JOB_LABEL[job.type]}
+      state={q.data?.status ?? job.status}
+      fileName={`${job.type}-${job.id.slice(-6)}`}
+      emptyText={job.status === 'queued' ? 'Queued: waiting for the training worker…' : 'Waiting for output…'}
+    />
   );
 }
 
@@ -181,7 +177,7 @@ export function TrainingTab() {
                 {open === j.id && (
                   <div className="flex flex-col gap-2 px-4 pb-4">
                     {j.error && <p className="text-sm text-red-200">{j.error}</p>}
-                    <JobLog id={j.id} />
+                    <JobLog job={j} />
                     {(j.status === 'queued' || j.status === 'running') && (
                       <DepthButton
                         size="sm"

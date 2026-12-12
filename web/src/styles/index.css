@@ -88,6 +88,13 @@
   .glass-inset {
     @apply rounded-xl border border-white/10 bg-black/20 shadow-inner;
   }
+  /* Scrolls (touch, wheel, keyboard) without showing a scrollbar: tab bars on narrow screens. */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
   .label {
     @apply text-xs font-semibold uppercase tracking-wider text-ink-muted;
   }

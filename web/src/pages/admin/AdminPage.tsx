@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { Fragment, useEffect, useRef, type KeyboardEvent } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { useAuth } from '../../store/auth';
 import { useRealtime } from '../../hooks/useRealtime';
 import type { TrainingJob } from '../../api/admin';
+import { Icon } from '../../components/ui/Icon';
 import { OverviewTab } from './OverviewTab';
 import { ParentsTab } from './ParentsTab';
 import { DatasetsTab } from './DatasetsTab';
@@ -14,15 +15,16 @@ import { FeedbackTab } from './FeedbackTab';
 import { SurveysTab } from './SurveysTab';
 import { RatingsTab } from './RatingsTab';
 
+// Two groups: people (accounts and what they tell us) | models (data → training → release).
 const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'parents', label: 'Parents' },
-  { id: 'feedback', label: 'Feedback' },
-  { id: 'surveys', label: 'Surveys' },
-  { id: 'ratings', label: 'Ratings' },
-  { id: 'datasets', label: 'Datasets' },
-  { id: 'training', label: 'Training' },
-  { id: 'models', label: 'Models' },
+  { id: 'overview', label: 'Overview', icon: 'dashboard', group: 'people' },
+  { id: 'parents', label: 'Parents', icon: 'drivers', group: 'people' },
+  { id: 'feedback', label: 'Feedback', icon: 'mail', group: 'people' },
+  { id: 'surveys', label: 'Surveys', icon: 'poll', group: 'people' },
+  { id: 'ratings', label: 'Ratings', icon: 'heart', group: 'people' },
+  { id: 'datasets', label: 'Datasets', icon: 'download', group: 'models' },
+  { id: 'training', label: 'Training', icon: 'lab', group: 'models' },
+  { id: 'models', label: 'Models', icon: 'shield', group: 'models' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -70,6 +72,22 @@ export function AdminPage() {
   const tab = (TABS.find((t) => t.id === (pathTab ?? params.get('tab')))?.id ?? 'overview') as TabId;
   const go = (id: TabId) => navigate(id === 'overview' ? '/admin' : `/admin/${id}`);
   useTrainingEvents();
+  const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
+  // Keep the selected tab in view when the bar scrolls (phones).
+  useEffect(() => {
+    tabRefs.current[tab]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }, [tab]);
+  // Arrow keys / Home / End move between tabs (WAI-ARIA tabs pattern).
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const id = TABS[(next + TABS.length) % TABS.length]?.id;
+    if (!id) return;
+    go(id);
+    tabRefs.current[id]?.focus();
+  };
 
   if (user?.role !== 'admin') return <Navigate to="/" replace />;
 
@@ -84,24 +102,41 @@ export function AdminPage() {
         </p>
       </header>
 
-      <div className="glass-inset inline-flex w-full max-w-2xl overflow-x-auto p-1" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            type="button"
-            aria-selected={tab === t.id}
-            onClick={() => go(t.id)}
-            className={`relative h-10 min-w-[84px] flex-1 rounded-lg text-sm font-semibold transition-colors ${tab === t.id ? 'text-white' : 'text-ink-muted hover:text-white'}`}
-          >
-            {tab === t.id && (
-              <motion.span
-                layoutId="admin-tab"
-                className="absolute inset-0 rounded-lg bg-accent-primary/40 shadow-glow"
-              />
+      {/* Sizes to its tabs; on a narrow screen it swipes sideways (no visible scrollbar). */}
+      <div
+        className="glass-inset no-scrollbar flex w-full max-w-full items-center gap-0.5 overflow-x-auto p-1 sm:w-fit"
+        role="tablist"
+        aria-label="Admin sections"
+        onKeyDown={onTabKey}
+      >
+        {TABS.map((t, i) => (
+          <Fragment key={t.id}>
+            {i > 0 && TABS[i - 1]?.group !== t.group && (
+              <span aria-hidden className="mx-1.5 h-6 w-px shrink-0 bg-white/15" />
             )}
-            <span className="relative">{t.label}</span>
-          </button>
+            <button
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
+              role="tab"
+              type="button"
+              id={`admin-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => go(t.id)}
+              className={`relative flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold transition-colors active:translate-y-px ${tab === t.id ? 'text-white' : 'text-ink-muted hover:bg-white/5 hover:text-white'}`}
+            >
+              {tab === t.id && (
+                <motion.span
+                  layoutId="admin-tab"
+                  transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                  className="absolute inset-0 rounded-lg bg-accent-primary/40 shadow-glow"
+                />
+              )}
+              <Icon name={t.icon} size={16} className="relative opacity-80" />
+              <span className="relative">{t.label}</span>
+            </button>
+          </Fragment>
         ))}
       </div>
 
