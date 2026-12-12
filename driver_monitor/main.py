@@ -599,6 +599,7 @@ def run(
         log.info(f"Recording to {record} (hotkeys: 1 drowsy, 0 alert, 9 ignore, t/m/p/s confounders)")
 
     started = time.monotonic()
+    low_memory = LowMemoryNotice()
     window_ready = False
     frame_no = 0
     thresholds_job: Future[dict[str, Any]] | None = None
@@ -618,7 +619,13 @@ def run(
             if not video:
                 frame = cv2.flip(frame, 1)
             t = frame_no / video_fps if video_fps else time.monotonic()
-            result = monitor.process_frame(frame, t)
+            try:
+                result = monitor.process_frame(frame, t)
+            except Exception as exc:  # noqa: BLE001 - only out-of-memory is skipped, see below
+                if not is_out_of_memory(exc):
+                    raise
+                low_memory.note(log)
+                continue  # skip this frame; the next one usually fits
             monitor.keep_evidence(result, frame)
             if trace_writer is not None and result is not last_traced:
                 trace_writer.writerow(trace_row(t, result, monitor, frame.shape))
@@ -780,7 +787,13 @@ def run(
                 state = hud_state(monitor, result, alerter, identity, client, sender, t, now)
                 if inbox and now < inbox["until"]:
                     state.message = (inbox["title"], inbox["text"])
-                screen = hud.render(frame, state, now)
+                try:
+                    screen = hud.render(frame, state, now)
+                except Exception as exc:  # noqa: BLE001 - only out-of-memory is skipped
+                    if not is_out_of_memory(exc):
+                        raise
+                    low_memory.note(log)
+                    continue  # no picture this frame; detection and alarms carry on
                 if recorder:
                     cv2.putText(
                         screen,
@@ -834,6 +847,29 @@ def run(
 
 
 WINDOW_TITLE = "Guardian Drive - driver monitor (q to quit)"
+
+
+def is_out_of_memory(exc: BaseException) -> bool:
+    """numpy's ArrayMemoryError is a MemoryError; OpenCV reports "Insufficient memory"."""
+    return isinstance(exc, MemoryError) or (isinstance(exc, cv2.error) and "memory" in str(exc).lower())
+
+
+class LowMemoryNotice:
+    """A frame that could not be processed for lack of memory is skipped, not fatal: on a laptop
+    with every app open, one 2.8 MB array failed and the whole monitor stopped (2026-12-12).
+    Logs at most every `every_s`."""
+
+    def __init__(self, every_s: float = 10.0) -> None:
+        self.every_s = every_s
+        self.skipped = 0
+        self._logged_at = -1e9
+
+    def note(self, log: Any, now: float | None = None) -> None:
+        now = time.monotonic() if now is None else now
+        self.skipped += 1
+        if now - self._logged_at >= self.every_s:
+            log.warning(f"computer low on memory: skipped a frame ({self.skipped} so far). Close other apps.")
+            self._logged_at = now
 
 
 def beep(level: int) -> None:

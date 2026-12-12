@@ -225,3 +225,33 @@ def test_one_eye_shut_never_counts_as_a_closure_with_the_eye_model_on() -> None:
         t += 1 / 30
     assert m.perclos.closed_for(t) == 0.0
     assert m.perclos.value == pytest.approx(0.0)
+
+
+def test_out_of_memory_is_recognised_and_other_errors_are_not() -> None:
+    """2026-12-12: "Unable to allocate 2.76 MiB" in the screen drawing stopped the whole monitor."""
+    import cv2
+
+    from main import is_out_of_memory
+
+    assert is_out_of_memory(MemoryError("Unable to allocate 2.76 MiB for an array"))
+    assert is_out_of_memory(cv2.error("Insufficient memory (Failed to allocate 2764800 bytes)"))
+    assert not is_out_of_memory(ValueError("shapes do not match"))
+    assert not is_out_of_memory(cv2.error("Assertion failed: !ssize.empty()"))
+
+
+def test_low_memory_notice_logs_at_most_every_ten_seconds() -> None:
+    from main import LowMemoryNotice
+
+    class Log:
+        def __init__(self) -> None:
+            self.lines: list[str] = []
+
+        def warning(self, text: str) -> None:
+            self.lines.append(text)
+
+    log, notice = Log(), LowMemoryNotice(every_s=10.0)
+    for now in (0.0, 0.1, 5.0, 9.9, 10.0, 12.0):
+        notice.note(log, now)
+    assert notice.skipped == 6
+    assert len(log.lines) == 2  # at 0 s and at 10 s
+    assert "6" not in log.lines[0] and "(5 so far)" in log.lines[1]
